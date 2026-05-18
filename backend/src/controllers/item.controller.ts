@@ -3,6 +3,7 @@ import prisma from '../config/db';
 import { AuthRequest } from '../middleware/auth';
 import { uploadToCloudinary } from '../middleware/upload';
 import { success, fail, error } from '../utils/jsend';
+import { runMatching } from '../utils/matching';
 import { z } from 'zod';
 
 const createItemSchema = z.object({
@@ -31,6 +32,9 @@ export async function createItem(req: AuthRequest, res: Response) {
       include: { user: { select: { id: true, name: true, avatar: true } } },
     });
     success(res, item, 201);
+
+    // Run matching in background (don't block response)
+    runMatching(item.id).catch(console.error);
   } catch (err) {
     if (err instanceof z.ZodError) return fail(res, { validation: err.errors[0].message });
     error(res, 'Failed to create item');
