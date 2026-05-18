@@ -1,0 +1,5 @@
+# Environment files
+app/.env
+
+# Android local properties
+app/android/local.properties
