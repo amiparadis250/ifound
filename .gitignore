@@ -3,3 +3,6 @@ app/.env
 
 # Android local properties
 app/android/local.properties
+
+backend/node_modules
+backend/.env
