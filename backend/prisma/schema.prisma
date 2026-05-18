@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  avatar    String?
+  bio       String?
+  location  String?
+  verified  Boolean  @default(false)
+  fcmToken  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items         Item[]
+  claims        Claim[]
+  notifications Notification[]
+  sentMessages  Message[]      @relation("sender")
+  receivedMessages Message[]   @relation("receiver")
+  otpCodes      OtpCode[]
+
+  @@map("users")
+}
+
+model OtpCode {
+  id        String   @id @default(uuid())
+  code      String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("otp_codes")
+}
+
+model Item {
+  id          String     @id @default(uuid())
+  type        ItemType
+  status      ItemStatus @default(ACTIVE)
+  name        String
+  description String
+  category    Category
+  photos      String[]
+  latitude    Float
+  longitude   Float
+  locationName String
+  reward      Int?
+  contactPref ContactPref @default(IN_APP)
+  lostDate    DateTime?
+  lostTime    String?
+  userId      String
+  user        User       @relation(fields: [userId], references: [id])
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  claims      Claim[]
+  matches     Match[]    @relation("sourceItem")
+  matchedBy   Match[]    @relation("matchedItem")
+
+  @@index([latitude, longitude])
+  @@index([type, status])
+  @@index([category])
+  @@map("items")
+}
+
+model Claim {
+  id              String      @id @default(uuid())
+  itemId          String
+  item            Item        @relation(fields: [itemId], references: [id])
+  claimantId      String
+  claimant        User        @relation(fields: [claimantId], references: [id])
+  hiddenDetail    String
+  lastLocation    String?
+  rewardConfirmed Boolean     @default(false)
+  status          ClaimStatus @default(PENDING)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@map("claims")
+}
+
+model Match {
+  id            String   @id @default(uuid())
+  sourceItemId  String
+  sourceItem    Item     @relation("sourceItem", fields: [sourceItemId], references: [id])
+  matchedItemId String
+  matchedItem   Item     @relation("matchedItem", fields: [matchedItemId], references: [id])
+  confidence    Float
+  createdAt     DateTime @default(now())
+
+  @@unique([sourceItemId, matchedItemId])
+  @@map("matches")
+}
+
+model Message {
+  id         String   @id @default(uuid())
+  content    String
+  senderId   String
+  sender     User     @relation("sender", fields: [senderId], references: [id])
+  receiverId String
+  receiver   User     @relation("receiver", fields: [receiverId], references: [id])
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([senderId, receiverId])
+  @@map("messages")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?
+  read      Boolean          @default(false)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+  createdAt DateTime         @default(now())
+
+  @@map("notifications")
+}
+
+enum ItemType {
+  LOST
+  FOUND
+}
+
+enum ItemStatus {
+  ACTIVE
+  RESOLVED
+  EXPIRED
+}
+
+enum Category {
+  ELECTRONICS
+  PERSONAL_ITEMS
+  DOCUMENTS
+  KEYS
+  OTHERS
+}
+
+enum ContactPref {
+  IN_APP
+  PHONE
+}
+
+enum ClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  MATCH_FOUND
+  CLAIM_RECEIVED
+  CLAIM_APPROVED
+  CLAIM_REJECTED
+  MESSAGE
+}
