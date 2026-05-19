@@ -6,7 +6,6 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/services/item_service.dart';
-import '../../core/services/location_service.dart';
 import '../../widgets/location_input.dart';
 
 class ReportFoundStep1 extends StatefulWidget {
@@ -28,6 +27,20 @@ class _ReportFoundStep1State extends State<ReportFoundStep1> {
   double _lat = -1.9403;
   double _lng = 29.8739;
   bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _retrieveLostImage();
+  }
+
+  Future<void> _retrieveLostImage() async {
+    final LostDataResponse response = await _picker.retrieveLostData();
+    if (response.isEmpty || response.file == null) return;
+    if (mounted) {
+      setState(() => _selectedImages.add(File(response.file!.path)));
+    }
+  }
 
   Future<void> _pickImage() async {
     final source = await showModalBottomSheet<ImageSource>(
@@ -53,11 +66,25 @@ class _ReportFoundStep1State extends State<ReportFoundStep1> {
     if (source == null || !mounted) return;
 
     try {
-      final image = await _picker.pickImage(source: source);
+      final image = await _picker.pickImage(
+        source: source,
+        imageQuality: 70,
+        maxWidth: 1024,
+        maxHeight: 1024,
+      );
       if (image != null && mounted) {
-        setState(() => _selectedImages.add(File(image.path)));
+        final file = File(image.path);
+        if (await file.exists()) {
+          setState(() => _selectedImages.add(file));
+        }
       }
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to capture image: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _submit() async {

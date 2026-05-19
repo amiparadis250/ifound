@@ -16,7 +16,7 @@ class SocketService {
     if (token == null) return;
 
     _socket = io.io(
-      'http://192.168.1.3:3000', // Change to deployed URL
+      'http://10.102.44.189:3000', // Change to deployed URL
       io.OptionBuilder()
           .setTransports(['websocket'])
           .setAuth({'token': token})

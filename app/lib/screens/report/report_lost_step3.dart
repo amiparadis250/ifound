@@ -5,7 +5,6 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/services/item_service.dart';
-import '../../core/services/location_service.dart';
 
 class ReportLostStep3 extends StatefulWidget {
   final List<File> photos;
@@ -44,22 +43,13 @@ class _ReportLostStep3State extends State<ReportLostStep3> {
   Future<void> _submit() async {
     setState(() => _loading = true);
     try {
-      // Get real GPS coordinates
-      double lat = widget.latitude;
-      double lng = widget.longitude;
-      final position = await LocationService.getCurrentLocation();
-      if (position != null && lat == -1.9403) {
-        lat = position.latitude;
-        lng = position.longitude;
-      }
-
       final response = await ItemService.createItem(
         type: 'LOST',
         name: widget.name,
         description: widget.description,
         category: widget.category,
-        latitude: lat,
-        longitude: lng,
+        latitude: widget.latitude,
+        longitude: widget.longitude,
         locationName: widget.locationName,
         reward: _offerReward && _rewardController.text.isNotEmpty ? int.tryParse(_rewardController.text) : null,
         contactPref: _contactPref,

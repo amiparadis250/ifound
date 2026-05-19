@@ -23,6 +23,20 @@ class _ReportLostStep1State extends State<ReportLostStep1> {
   final _nameController = TextEditingController();
   final _descController = TextEditingController();
 
+  @override
+  void initState() {
+    super.initState();
+    _retrieveLostImage();
+  }
+
+  Future<void> _retrieveLostImage() async {
+    final LostDataResponse response = await _picker.retrieveLostData();
+    if (response.isEmpty || response.file == null) return;
+    if (mounted) {
+      setState(() => _selectedImages.add(File(response.file!.path)));
+    }
+  }
+
   Future<void> _pickImage() async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
@@ -47,11 +61,25 @@ class _ReportLostStep1State extends State<ReportLostStep1> {
     if (source == null || !mounted) return;
 
     try {
-      final image = await _picker.pickImage(source: source);
+      final image = await _picker.pickImage(
+        source: source,
+        imageQuality: 70,
+        maxWidth: 1024,
+        maxHeight: 1024,
+      );
       if (image != null && mounted) {
-        setState(() => _selectedImages.add(File(image.path)));
+        final file = File(image.path);
+        if (await file.exists()) {
+          setState(() => _selectedImages.add(file));
+        }
       }
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to capture image: $e')),
+        );
+      }
+    }
   }
 
   void _next() {

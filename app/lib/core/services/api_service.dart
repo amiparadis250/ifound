@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   // Change this to your deployed URL when ready
-  static const String baseUrl = 'https://ifound-fv8w.onrender.com/api';
+  static const String baseUrl = 'http://10.102.44.189:3000/api';
 
   static Future<String?> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
@@ -77,12 +78,22 @@ class ApiService {
 
     if (files != null) {
       for (final file in files) {
-        request.files.add(await http.MultipartFile.fromPath(fileField, file.path));
+        print('[UPLOAD] Adding file: ${file.path}, exists: ${file.existsSync()}, size: ${file.lengthSync()}');
+        final ext = file.path.split('.').last.toLowerCase();
+        final mimeType = ext == 'png' ? 'png' : ext == 'webp' ? 'webp' : 'jpeg';
+        request.files.add(await http.MultipartFile.fromPath(
+          fileField,
+          file.path,
+          contentType: MediaType('image', mimeType),
+        ));
       }
     }
 
+    print('[UPLOAD] Sending $method $uri with ${request.files.length} files and fields: ${request.fields}');
+
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
+    print('[UPLOAD] Response ${response.statusCode}: ${response.body}');
     return jsonDecode(response.body);
   }
 
@@ -101,4 +112,5 @@ class ApiService {
     final token = await _getToken();
     return token != null;
   }
+
 }

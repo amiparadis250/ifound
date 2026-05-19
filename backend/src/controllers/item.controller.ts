@@ -22,10 +22,19 @@ const createItemSchema = z.object({
 
 export async function createItem(req: AuthRequest, res: Response) {
   try {
+    console.log('[CREATE ITEM] Body:', req.body);
+    console.log('[CREATE ITEM] Files count:', (req.files as any[])?.length ?? 0);
+
     const data = createItemSchema.parse(req.body);
     const files = (req.files as Express.Multer.File[]) || [];
     const photos: string[] = [];
-    for (const file of files) photos.push(await uploadToCloudinary(file, 'ifound/items'));
+    for (const file of files) {
+      console.log('[CREATE ITEM] Uploading:', file.originalname, file.size, 'bytes');
+      const url = await uploadToCloudinary(file, 'ifound/items');
+      console.log('[CREATE ITEM] Uploaded:', url);
+      photos.push(url);
+    }
+    console.log('[CREATE ITEM] Photos array:', photos);
 
     const item = await prisma.item.create({
       data: { ...data, photos, lostDate: data.lostDate ? new Date(data.lostDate) : null, userId: req.userId! },
