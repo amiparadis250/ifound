@@ -37,7 +37,6 @@ class AppTheme {
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: AppColors.white,
-            minimumSize: const Size(double.infinity, 52),
             shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
             textStyle: GoogleFonts.dmSans(
               fontSize: 16,

@@ -5,6 +5,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
+import '../../core/services/item_service.dart';
+import '../../core/services/location_service.dart';
+import '../../widgets/location_input.dart';
 
 class ReportFoundStep1 extends StatefulWidget {
   const ReportFoundStep1({super.key});
@@ -15,12 +18,19 @@ class ReportFoundStep1 extends StatefulWidget {
 
 class _ReportFoundStep1State extends State<ReportFoundStep1> {
   int _selectedCategory = 0;
-  final _categories = ['Electronics', 'Personal Items', 'Documents', 'Keys', 'Others'];
+  final _categories = ['ELECTRONICS', 'PERSONAL_ITEMS', 'DOCUMENTS', 'KEYS', 'OTHERS'];
+  final _categoryLabels = ['Electronics', 'Personal Items', 'Documents', 'Keys', 'Others'];
   final List<File> _selectedImages = [];
   final _picker = ImagePicker();
+  final _nameController = TextEditingController();
+  final _descController = TextEditingController();
+  final _locationController = TextEditingController();
+  double _lat = -1.9403;
+  double _lng = 29.8739;
+  bool _loading = false;
 
   Future<void> _pickImage() async {
-    showModalBottomSheet(
+    final source = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(
@@ -28,41 +38,68 @@ class _ReportFoundStep1State extends State<ReportFoundStep1> {
             ListTile(
               leading: const Icon(Icons.camera_alt),
               title: const Text('Take a photo'),
-              onTap: () async {
-                Navigator.pop(ctx);
-                try {
-                  final image = await _picker.pickImage(source: ImageSource.camera);
-                  if (image != null) setState(() => _selectedImages.add(File(image.path)));
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Camera permission denied. Please enable it in settings.')),
-                    );
-                  }
-                }
-              },
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library),
               title: const Text('Choose from gallery'),
-              onTap: () async {
-                Navigator.pop(ctx);
-                try {
-                  final image = await _picker.pickImage(source: ImageSource.gallery);
-                  if (image != null) setState(() => _selectedImages.add(File(image.path)));
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Gallery access denied. Please enable it in settings.')),
-                    );
-                  }
-                }
-              },
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
             ),
           ],
         ),
       ),
     );
+
+    if (source == null || !mounted) return;
+
+    try {
+      final image = await _picker.pickImage(source: source);
+      if (image != null && mounted) {
+        setState(() => _selectedImages.add(File(image.path)));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _submit() async {
+    if (_nameController.text.trim().isEmpty || _descController.text.trim().isEmpty || _locationController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please fill all required fields')));
+      return;
+    }
+
+    setState(() => _loading = true);
+    try {
+      final response = await ItemService.createItem(
+        type: 'FOUND',
+        name: _nameController.text.trim(),
+        description: _descController.text.trim(),
+        category: _categories[_selectedCategory],
+        latitude: _lat,
+        longitude: _lng,
+        locationName: _locationController.text.trim(),
+        photos: _selectedImages.isNotEmpty ? _selectedImages : null,
+      );
+
+      if (!mounted) return;
+      if (response['status'] == 'success') {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Found item reported successfully!'), backgroundColor: AppColors.foundTeal),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(response['data']?['validation'] ?? 'Failed to report')));
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Network error')));
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descController.dispose();
+    _locationController.dispose();
+    super.dispose();
   }
 
   @override
@@ -71,142 +108,84 @@ class _ReportFoundStep1State extends State<ReportFoundStep1> {
       backgroundColor: AppColors.white,
       appBar: AppBar(
         leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-        title: Text('iFound', style: AppTextStyles.h3.copyWith(color: AppColors.primary)),
+        title: Text('Report Found Item', style: AppTextStyles.h3.copyWith(color: AppColors.primary)),
         centerTitle: true,
-        actions: [Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text('Single Step', style: AppTextStyles.caption)))],
       ),
       body: Column(
         children: [
-          Container(height: 3, color: AppColors.background, child: FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: 1.0, child: Container(color: AppColors.primary))),
-
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: AppSpacing.sm),
-                  Text('Report Found Item', style: AppTextStyles.displayMedium),
-                  const SizedBox(height: 4),
-                  Text('Help return this item to its owner by providing clear details.', style: AppTextStyles.bodySmall),
-                  const SizedBox(height: AppSpacing.lg),
-
                   // Photos
-                  RichText(text: TextSpan(children: [
-                    TextSpan(text: 'Photos ', style: AppTextStyles.labelLarge),
-                    TextSpan(text: '(Required)', style: AppTextStyles.labelMedium.copyWith(color: AppColors.primary)),
-                  ])),
+                  Text('Photos', style: AppTextStyles.labelLarge),
                   const SizedBox(height: AppSpacing.sm),
                   GestureDetector(
                     onTap: _pickImage,
                     child: _selectedImages.isEmpty
                         ? Container(
-                            height: 140,
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              border: Border.all(color: AppColors.primary, style: BorderStyle.solid),
-                              borderRadius: AppRadius.cardRadius,
-                              color: AppColors.primaryLight.withValues(alpha: 0.3),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.camera_alt_outlined, size: 32, color: AppColors.textSecondary),
-                                const SizedBox(height: 8),
-                                Text('Tap to upload photos', style: AppTextStyles.bodySmall),
-                                Text('JPEG, PNG UP TO 10MB', style: AppTextStyles.caption.copyWith(fontSize: 10)),
-                              ],
-                            ),
+                            height: 120, width: double.infinity,
+                            decoration: BoxDecoration(border: Border.all(color: AppColors.primary), borderRadius: AppRadius.cardRadius, color: AppColors.primaryLight.withValues(alpha: 0.3)),
+                            child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.camera_alt_outlined, size: 32, color: AppColors.textSecondary), SizedBox(height: 8), Text('Tap to upload photos')]),
                           )
                         : SizedBox(
-                            height: 140,
+                            height: 120,
                             child: ListView(
                               scrollDirection: Axis.horizontal,
                               children: [
                                 ..._selectedImages.map((file) => Padding(
                                   padding: const EdgeInsets.only(right: 8),
-                                  child: Stack(
-                                    children: [
-                                      ClipRRect(
-                                        borderRadius: AppRadius.cardRadius,
-                                        child: Image.file(file, height: 140, width: 120, fit: BoxFit.cover),
-                                      ),
-                                      Positioned(
-                                        top: 4, right: 4,
-                                        child: GestureDetector(
-                                          onTap: () => setState(() => _selectedImages.remove(file)),
-                                          child: Container(
-                                            padding: const EdgeInsets.all(4),
-                                            decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                                            child: const Icon(Icons.close, size: 14, color: Colors.white),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                  child: Stack(children: [
+                                    ClipRRect(borderRadius: AppRadius.cardRadius, child: Image.file(file, height: 120, width: 100, fit: BoxFit.cover)),
+                                    Positioned(top: 4, right: 4, child: GestureDetector(onTap: () => setState(() => _selectedImages.remove(file)), child: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(Icons.close, size: 12, color: Colors.white)))),
+                                  ]),
                                 )),
-                                GestureDetector(
-                                  onTap: _pickImage,
-                                  child: Container(
-                                    width: 120,
-                                    height: 140,
-                                    decoration: BoxDecoration(
-                                      border: Border.all(color: AppColors.border),
-                                      borderRadius: AppRadius.cardRadius,
-                                    ),
-                                    child: const Icon(Icons.add_a_photo, color: AppColors.textSecondary),
-                                  ),
-                                ),
+                                GestureDetector(onTap: _pickImage, child: Container(width: 100, height: 120, decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: AppRadius.cardRadius), child: const Icon(Icons.add_a_photo, color: AppColors.textSecondary))),
                               ],
                             ),
                           ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
 
-                  // Item Name
                   Text('Item Name', style: AppTextStyles.labelLarge),
                   const SizedBox(height: AppSpacing.sm),
-                  TextField(decoration: InputDecoration(hintText: 'e.g. Brown Leather Wallet', hintStyle: AppTextStyles.bodySmall)),
+                  TextField(controller: _nameController, decoration: const InputDecoration(hintText: 'e.g. Brown Leather Wallet')),
                   const SizedBox(height: AppSpacing.lg),
 
-                  // Category
                   Text('Category', style: AppTextStyles.labelLarge),
                   const SizedBox(height: AppSpacing.sm),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 8, runSpacing: 8,
                     children: List.generate(_categories.length, (i) {
                       final selected = _selectedCategory == i;
                       return GestureDetector(
                         onTap: () => setState(() => _selectedCategory = i),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: selected ? AppColors.primary : AppColors.white,
-                            borderRadius: AppRadius.chipRadius,
-                            border: Border.all(color: selected ? AppColors.primary : AppColors.border),
-                          ),
-                          child: Text(_categories[i], style: AppTextStyles.labelMedium.copyWith(color: selected ? AppColors.white : AppColors.textPrimary)),
+                          decoration: BoxDecoration(color: selected ? AppColors.primary : AppColors.white, borderRadius: AppRadius.chipRadius, border: Border.all(color: selected ? AppColors.primary : AppColors.border)),
+                          child: Text(_categoryLabels[i], style: AppTextStyles.labelMedium.copyWith(color: selected ? AppColors.white : AppColors.textPrimary)),
                         ),
                       );
                     }),
                   ),
                   const SizedBox(height: AppSpacing.lg),
 
-                  // Description
                   Text('Description', style: AppTextStyles.labelLarge),
                   const SizedBox(height: AppSpacing.sm),
-                  TextField(maxLines: 3, decoration: InputDecoration(hintText: 'Describe unique features, markings, or contents...', hintStyle: AppTextStyles.bodySmall)),
+                  TextField(controller: _descController, maxLines: 3, decoration: const InputDecoration(hintText: 'Describe unique features...')),
                   const SizedBox(height: AppSpacing.lg),
 
                   Text('Where is the item now?', style: AppTextStyles.labelLarge),
                   const SizedBox(height: AppSpacing.sm),
-                  TextField(
-                    decoration: InputDecoration(
-                      hintText: 'e.g. With me, left it at security desk...',
-                      hintStyle: AppTextStyles.bodySmall,
-                      prefixIcon: const Icon(Icons.location_on_outlined, size: 20),
-                    ),
+                  LocationInput(
+                    controller: _locationController,
+                    hintText: 'e.g. Kimironko Market, Kigali',
+                    onSelected: (result) {
+                      _lat = result.latitude;
+                      _lng = result.longitude;
+                    },
                   ),
                   const SizedBox(height: AppSpacing.xl),
                 ],
@@ -214,21 +193,14 @@ class _ReportFoundStep1State extends State<ReportFoundStep1> {
             ),
           ),
 
-          // Bottom bar
           Container(
             padding: EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.sm + MediaQuery.of(context).padding.bottom),
             decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border, width: 0.5))),
             child: SizedBox(
-              width: double.infinity,
-              height: 52,
+              width: double.infinity, height: 52,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Found item reported successfully!'), backgroundColor: AppColors.foundTeal),
-                  );
-                },
-                child: const Text('Submit Found Report'),
+                onPressed: _loading ? null : _submit,
+                child: _loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white)) : const Text('Submit Found Report'),
               ),
             ),
           ),

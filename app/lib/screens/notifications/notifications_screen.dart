@@ -4,168 +4,120 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_shadows.dart';
+import '../../core/services/notification_service.dart';
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  List<dynamic> _notifications = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final response = await NotificationService.getNotifications();
+      if (response['status'] == 'success') {
+        setState(() => _notifications = response['data'] ?? []);
+      }
+    } catch (_) {}
+    setState(() => _loading = false);
+  }
+
+  IconData _iconForType(String type) {
+    switch (type) {
+      case 'MATCH_FOUND': return Icons.auto_awesome;
+      case 'CLAIM_RECEIVED': return Icons.verified;
+      case 'CLAIM_APPROVED': return Icons.check_circle;
+      case 'CLAIM_REJECTED': return Icons.cancel;
+      case 'MESSAGE': return Icons.mail;
+      default: return Icons.notifications;
+    }
+  }
+
+  Color _colorForType(String type) {
+    switch (type) {
+      case 'MATCH_FOUND': return AppColors.primary;
+      case 'CLAIM_RECEIVED': return AppColors.matchedYellow;
+      case 'CLAIM_APPROVED': return AppColors.foundTeal;
+      case 'CLAIM_REJECTED': return Colors.red;
+      case 'MESSAGE': return AppColors.primary;
+      default: return AppColors.textSecondary;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top bar
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 0),
-                child: Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: const Icon(Icons.arrow_back_ios, size: 20, color: AppColors.textPrimary),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: const Icon(Icons.phone_in_talk_rounded, color: AppColors.white, size: 14),
-                    ),
-                    const SizedBox(width: 6),
-                    Text('iFound', style: AppTextStyles.h3.copyWith(color: AppColors.primary)),
-                    const Spacer(),
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: const BoxDecoration(
-                        color: AppColors.textPrimary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.notifications, color: AppColors.white, size: 16),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-
-              // Title
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Text('Notifications', style: AppTextStyles.displayLarge),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-
-              // Today section
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Text('Today', style: AppTextStyles.labelMedium.copyWith(color: AppColors.textSecondary)),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              _notificationCard(
-                icon: Icons.auto_awesome,
-                iconColor: AppColors.primary,
-                iconBg: AppColors.primaryLight,
-                title: 'New Potential Match!',
-                body: 'We found an item matching your "Blue Passport" report in Nyarugenge.',
-                time: '2h',
-              ),
-              _notificationCard(
-                icon: Icons.location_on,
-                iconColor: AppColors.foundTeal,
-                iconBg: AppColors.foundTealBg,
-                title: 'Location Verified',
-                body: 'The drop-off point at Kigali Heights has been verified by the finder.',
-                time: '5h',
-              ),
-
-              const SizedBox(height: AppSpacing.md),
-
-              // Yesterday section
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Text('Yesterday', style: AppTextStyles.labelMedium.copyWith(color: AppColors.textSecondary)),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              _notificationCard(
-                icon: Icons.card_giftcard,
-                iconColor: AppColors.matchedYellow,
-                iconBg: AppColors.matchedYellowBg,
-                title: 'Reward Claimed',
-                body: 'The finder has successfully received the 5,000 RWF gratitude reward.',
-                time: '1d',
-              ),
-              _notificationCard(
-                icon: Icons.mail,
-                iconColor: AppColors.primary,
-                iconBg: AppColors.primaryLight,
-                title: 'New Message',
-                body: 'Jean-Claude sent you a message about the lost Car Keys.',
-                time: '1d',
-              ),
-
-              const SizedBox(height: AppSpacing.lg),
-            ],
+      appBar: AppBar(
+        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+        title: Text('Notifications', style: AppTextStyles.h3),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await NotificationService.markAllRead();
+              _load();
+            },
+            child: Text('Mark all read', style: AppTextStyles.labelSmall.copyWith(color: AppColors.primary)),
           ),
-        ),
+        ],
       ),
-    );
-  }
-
-  Widget _notificationCard({
-    required IconData icon,
-    required Color iconColor,
-    required Color iconBg,
-    required String title,
-    required String body,
-    required String time,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: AppRadius.cardRadius,
-          boxShadow: const [AppShadows.card],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: iconBg,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: iconColor, size: 20),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(title, style: AppTextStyles.labelMedium)),
-                      Text(time, style: AppTextStyles.caption),
-                    ],
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _notifications.isEmpty
+              ? Center(child: Text('No notifications yet', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)))
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    itemCount: _notifications.length,
+                    itemBuilder: (context, index) {
+                      final n = _notifications[index];
+                      final type = n['type'] ?? '';
+                      final read = n['read'] ?? false;
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: read ? AppColors.white : AppColors.primaryLight.withValues(alpha: 0.3),
+                          borderRadius: AppRadius.cardRadius,
+                          boxShadow: const [AppShadows.card],
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 40, height: 40,
+                              decoration: BoxDecoration(color: _colorForType(type).withValues(alpha: 0.15), shape: BoxShape.circle),
+                              child: Icon(_iconForType(type), color: _colorForType(type), size: 20),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(n['title'] ?? '', style: AppTextStyles.labelMedium),
+                                  const SizedBox(height: 4),
+                                  Text(n['body'] ?? '', style: AppTextStyles.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
-                  const SizedBox(height: 4),
-                  Text(body, style: AppTextStyles.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+                ),
     );
   }
 }

@@ -4,6 +4,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
+import '../../core/services/auth_service.dart';
+import '../../core/services/socket_service.dart';
 
 class VerifyOtpScreen extends StatefulWidget {
   const VerifyOtpScreen({super.key});
@@ -13,20 +15,52 @@ class VerifyOtpScreen extends StatefulWidget {
 }
 
 class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
-  final List<TextEditingController> _controllers =
-      List.generate(6, (_) => TextEditingController());
+  final List<TextEditingController> _controllers = List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
-  final int _countdown = 45;
+  bool _loading = false;
 
   @override
   void dispose() {
-    for (final c in _controllers) {
-      c.dispose();
-    }
-    for (final f in _focusNodes) {
-      f.dispose();
-    }
+    for (final c in _controllers) c.dispose();
+    for (final f in _focusNodes) f.dispose();
     super.dispose();
+  }
+
+  String get _code => _controllers.map((c) => c.text).join();
+
+  Future<void> _verify() async {
+    if (_code.length != 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter the full 6-digit code')),
+      );
+      return;
+    }
+
+    final email = ModalRoute.of(context)?.settings.arguments as String?;
+    if (email == null) return;
+
+    setState(() => _loading = true);
+    try {
+      final response = await AuthService.verifyCode(email, _code);
+      if (!mounted) return;
+
+      if (response['status'] == 'success') {
+        // Connect socket after login
+        await SocketService.instance.connect();
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(response['data']?['code'] ?? 'Invalid code')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Network error. Please try again.')),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -42,63 +76,44 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(height: AppSpacing.md),
-                // Back button
                 GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: const Icon(Icons.arrow_back_ios, size: 20, color: AppColors.textPrimary),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-
-              Text('Verify your email', style: AppTextStyles.displayLarge),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Enter the 6-digit code sent to your email',
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-
-              // OTP boxes
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: List.generate(6, (i) => _otpBox(i)),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-
-              // Verify button
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushReplacementNamed(context, '/home');
-                  },
-                  child: const Text('Verify'),
+                  onTap: () => Navigator.pop(context),
+                  child: const Icon(Icons.arrow_back_ios, size: 20, color: AppColors.textPrimary),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.xl),
 
-              // Resend
-              Center(
-                child: Text.rich(
-                  TextSpan(
-                    text: 'Resend code in ',
-                    style: AppTextStyles.bodySmall,
-                    children: [
-                      TextSpan(
-                        text: '0:${_countdown.toString().padLeft(2, '0')}',
-                        style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ],
+                Text('Verify your email', style: AppTextStyles.displayLarge),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Enter the 6-digit code sent to your email',
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate(6, (i) => _otpBox(i)),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: _loading ? null : _verify,
+                    child: _loading
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white))
+                        : const Text('Verify'),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Center(
-                child: Text(
-                  'By continuing you agree to our',
-                  style: AppTextStyles.caption.copyWith(color: AppColors.primary),
+                const SizedBox(height: AppSpacing.lg),
+
+                Center(
+                  child: Text(
+                    'By continuing you agree to our Terms of Service',
+                    style: AppTextStyles.caption.copyWith(color: AppColors.primary),
+                  ),
                 ),
-              ),
                 const SizedBox(height: AppSpacing.lg),
               ],
             ),
@@ -125,26 +140,13 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
           contentPadding: EdgeInsets.zero,
           filled: true,
           fillColor: AppColors.white,
-          border: OutlineInputBorder(
-            borderRadius: AppRadius.inputRadius,
-            borderSide: const BorderSide(color: AppColors.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: AppRadius.inputRadius,
-            borderSide: const BorderSide(color: AppColors.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: AppRadius.inputRadius,
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-          ),
+          border: OutlineInputBorder(borderRadius: AppRadius.inputRadius, borderSide: const BorderSide(color: AppColors.border)),
+          enabledBorder: OutlineInputBorder(borderRadius: AppRadius.inputRadius, borderSide: const BorderSide(color: AppColors.border)),
+          focusedBorder: OutlineInputBorder(borderRadius: AppRadius.inputRadius, borderSide: const BorderSide(color: AppColors.primary, width: 1.5)),
         ),
         onChanged: (value) {
-          if (value.isNotEmpty && index < 5) {
-            _focusNodes[index + 1].requestFocus();
-          }
-          if (value.isEmpty && index > 0) {
-            _focusNodes[index - 1].requestFocus();
-          }
+          if (value.isNotEmpty && index < 5) _focusNodes[index + 1].requestFocus();
+          if (value.isEmpty && index > 0) _focusNodes[index - 1].requestFocus();
         },
       ),
     );

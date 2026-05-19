@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import 'core/theme/app_theme.dart';
+import 'core/services/api_service.dart';
+import 'core/services/socket_service.dart';
 import 'screens/auth/phone_auth_screen.dart';
 import 'screens/auth/verify_otp_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
@@ -14,11 +16,17 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: '.env');
   MapboxOptions.setAccessToken(dotenv.env['NEXT_PUBLIC_MAPBOX_TOKEN']!);
-  runApp(const MyApp());
+
+  // Check if user is already logged in
+  final loggedIn = await ApiService.isLoggedIn();
+  if (loggedIn) SocketService.instance.connect();
+
+  runApp(MyApp(initialRoute: loggedIn ? '/home' : '/onboarding'));
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final String initialRoute;
+  const MyApp({super.key, required this.initialRoute});
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +34,7 @@ class MyApp extends StatelessWidget {
       title: 'iFound',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      initialRoute: '/onboarding',
+      initialRoute: initialRoute,
       routes: {
         '/onboarding': (_) => const OnboardingScreen(),
         '/phone-auth': (_) => const PhoneAuthScreen(),

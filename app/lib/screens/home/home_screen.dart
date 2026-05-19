@@ -23,7 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildScreen() {
     switch (_navIndex) {
       case 0:
-        return const HomeFeed();
+        return HomeFeed(onSwitchTab: (i) => setState(() => _navIndex = i));
       case 1:
         return const SearchScreen();
       case 2:
@@ -33,7 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case 4:
         return const ProfileScreen();
       default:
-        return const HomeFeed();
+        return HomeFeed(onSwitchTab: (i) => setState(() => _navIndex = i));
     }
   }
 

@@ -1,17 +1,61 @@
 import 'package:flutter/material.dart';
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' hide Size;
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
-import '../../core/theme/app_shadows.dart';
+import '../../core/services/item_service.dart';
 import 'claim_verification_screen.dart';
 
-class ItemDetailScreen extends StatelessWidget {
+class ItemDetailScreen extends StatefulWidget {
   const ItemDetailScreen({super.key});
 
   @override
+  State<ItemDetailScreen> createState() => _ItemDetailScreenState();
+}
+
+class _ItemDetailScreenState extends State<ItemDetailScreen> {
+  Map<String, dynamic>? _item;
+  bool _loading = true;
+  int _currentImage = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final id = ModalRoute.of(context)?.settings.arguments as String?;
+    if (id != null && _item == null) _loadItem(id);
+  }
+
+  Future<void> _loadItem(String id) async {
+    try {
+      final response = await ItemService.getItemById(id);
+      if (response['status'] == 'success') {
+        setState(() => _item = response['data']);
+      }
+    } catch (_) {}
+    setState(() => _loading = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context))),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_item == null) {
+      return Scaffold(
+        appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context))),
+        body: const Center(child: Text('Item not found')),
+      );
+    }
+
+    final photos = (_item!['photos'] as List?) ?? [];
+    final type = _item!['type'] ?? 'LOST';
+    final user = _item!['user'] ?? {};
+    final isLost = type == 'LOST';
+
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
@@ -28,95 +72,103 @@ class ItemDetailScreen extends StatelessWidget {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                // Item image
-                Stack(
-                  children: [
-                    Image.network(
-                      'https://images.unsplash.com/photo-1627123424574-724758594e93?w=600&h=400&fit=crop',
-                      height: 220,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (c, e, s) => Container(height: 220, color: AppColors.background),
-                    ),
-                    Positioned(
-                      top: 12, left: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(color: AppColors.primary, borderRadius: AppRadius.chipRadius),
-                        child: Text('LOST', style: AppTextStyles.chipText.copyWith(color: AppColors.white)),
-                      ),
-                    ),
-                    Positioned(
-                      top: 40, left: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(color: AppColors.white, borderRadius: AppRadius.chipRadius),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.location_on, size: 12, color: AppColors.primary),
-                            const SizedBox(width: 3),
-                            Text('Remera, Kigali', style: AppTextStyles.caption.copyWith(fontSize: 11)),
-                          ],
+                // Image Slider
+                if (photos.isNotEmpty)
+                  Stack(
+                    children: [
+                      SizedBox(
+                        height: 260,
+                        child: PageView.builder(
+                          itemCount: photos.length,
+                          onPageChanged: (i) => setState(() => _currentImage = i),
+                          itemBuilder: (context, index) => Image.network(
+                            photos[index],
+                            height: 260, width: double.infinity, fit: BoxFit.cover,
+                            errorBuilder: (c, e, s) => Container(height: 260, color: AppColors.background, child: const Icon(Icons.image, size: 40)),
+                          ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      bottom: 12, right: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: AppRadius.cardRadius,
-                          boxShadow: const [AppShadows.card],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('91%', style: AppTextStyles.h3.copyWith(color: AppColors.foundTeal)),
-                            const SizedBox(width: 4),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Match', style: AppTextStyles.caption.copyWith(fontSize: 10)),
-                                Text('Confidence', style: AppTextStyles.caption.copyWith(fontSize: 10)),
-                              ],
-                            ),
-                          ],
+                      // Type badge
+                      Positioned(
+                        top: 12, left: 16,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: isLost ? AppColors.primary : AppColors.foundTeal, borderRadius: AppRadius.chipRadius),
+                          child: Text(type, style: AppTextStyles.chipText.copyWith(color: AppColors.white)),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                      // Image counter
+                      if (photos.length > 1)
+                        Positioned(
+                          top: 12, right: 16,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(color: Colors.black54, borderRadius: AppRadius.chipRadius),
+                            child: Text('${_currentImage + 1}/${photos.length}', style: AppTextStyles.chipText.copyWith(color: AppColors.white, fontSize: 11)),
+                          ),
+                        ),
+                      // Dots indicator
+                      if (photos.length > 1)
+                        Positioned(
+                          bottom: 12, left: 0, right: 0,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(photos.length, (i) => Container(
+                              width: _currentImage == i ? 20 : 6,
+                              height: 6,
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              decoration: BoxDecoration(
+                                color: _currentImage == i ? AppColors.white : Colors.white54,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            )),
+                          ),
+                        ),
+                    ],
+                  )
+                else
+                  Container(height: 200, color: AppColors.background, child: const Center(child: Icon(Icons.image, size: 48, color: AppColors.textSecondary))),
 
-                // Content
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Reward
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(color: AppColors.matchedYellowBg, borderRadius: AppRadius.inputRadius),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.card_giftcard, size: 16, color: AppColors.matchedYellow),
-                            const SizedBox(width: 8),
-                            Text('Reward offered: 5,000 RWF', style: AppTextStyles.labelMedium.copyWith(color: AppColors.matchedYellow)),
-                          ],
+                      if (_item!['reward'] != null)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(color: AppColors.matchedYellowBg, borderRadius: AppRadius.inputRadius),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.card_giftcard, size: 16, color: AppColors.matchedYellow),
+                              const SizedBox(width: 8),
+                              Text('Reward: ${_item!['reward']} RWF', style: AppTextStyles.labelMedium.copyWith(color: AppColors.matchedYellow)),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
 
-                      Text('Leather Wallet (Black)', style: AppTextStyles.h1),
+                      Text(_item!['name'] ?? '', style: AppTextStyles.h1),
                       const SizedBox(height: 4),
-                      Text('Reported 2 hours ago', style: AppTextStyles.caption),
-                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on, size: 14, color: AppColors.textSecondary),
+                          const SizedBox(width: 4),
+                          Expanded(child: Text(_item!['locationName'] ?? '', style: AppTextStyles.caption)),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(_timeAgo(_item!['createdAt']), style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary)),
+                      const SizedBox(height: AppSpacing.lg),
 
+                      // Category tag
                       Wrap(
                         spacing: 8,
-                        children: [_tag('Personal Item'), _tag('Electronics-Free'), _tag('Found Near Stadium')],
+                        children: [
+                          _tag(_item!['category']?.toString().replaceAll('_', ' ') ?? ''),
+                          if (_item!['contactPref'] == 'IN_APP') _tag('In-app chat only'),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.lg),
 
@@ -129,10 +181,7 @@ class ItemDetailScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'Found a black leather bifold wallet near the Amahoro Stadium entrance. It contains several identification cards and a small amount of cash. The leather has some visible wear on the edges.',
-                        style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textDark, height: 1.6),
-                      ),
+                      Text(_item!['description'] ?? '', style: AppTextStyles.bodyMedium.copyWith(height: 1.6)),
                       const SizedBox(height: AppSpacing.lg),
 
                       // Reporter
@@ -148,38 +197,18 @@ class ItemDetailScreen extends StatelessWidget {
                               children: [
                                 CircleAvatar(
                                   radius: 22,
-                                  backgroundImage: const NetworkImage('https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop&crop=face'),
-                                  onBackgroundImageError: (e, s) {},
+                                  backgroundColor: AppColors.background,
+                                  backgroundImage: user['avatar'] != null ? NetworkImage(user['avatar']) : null,
+                                  child: user['avatar'] == null ? const Icon(Icons.person, color: AppColors.textSecondary) : null,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Row(children: [
-                                        Text('Aline M.', style: AppTextStyles.labelMedium),
-                                        const SizedBox(width: 4),
-                                        Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.foundTeal, shape: BoxShape.circle)),
-                                      ]),
-                                      Row(children: [
-                                        const Icon(Icons.star, size: 12, color: AppColors.matchedYellow),
-                                        const SizedBox(width: 2),
-                                        Text('4.9', style: AppTextStyles.caption),
-                                        const SizedBox(width: 6),
-                                        Text('12 successful returns', style: AppTextStyles.caption),
-                                      ]),
+                                      Text(user['name'] ?? 'Anonymous', style: AppTextStyles.labelMedium),
+                                      Text('Reporter', style: AppTextStyles.caption),
                                     ],
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 70,
-                                  child: OutlinedButton(
-                                    onPressed: () {},
-                                    style: OutlinedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                                    ),
-                                    child: Text('View\nProfile', textAlign: TextAlign.center, style: AppTextStyles.caption.copyWith(fontSize: 10)),
                                   ),
                                 ),
                               ],
@@ -188,52 +217,8 @@ class ItemDetailScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
-
-                      // Location
-                      Row(
-                        children: [
-                          Text('Precise Location', style: AppTextStyles.h3),
-                          const Spacer(),
-                          Text('Get Directions', style: AppTextStyles.labelMedium.copyWith(color: AppColors.primary)),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
                     ],
                   ),
-                ),
-
-                // Map widget with fixed height
-                SizedBox(
-                  height: 160,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                    child: ClipRRect(
-                      borderRadius: AppRadius.cardRadius,
-                      child: MapWidget(
-                        key: const ValueKey('detailMap'),
-                        styleUri: MapboxStyles.STANDARD,
-                        viewport: CameraViewportState(
-                          center: Point(coordinates: Position(29.8739, -1.9403)),
-                          zoom: 15.0,
-                        ),
-                        onMapCreated: (mapboxMap) async {
-                          final annotationManager = await mapboxMap.annotations.createPointAnnotationManager();
-                          await annotationManager.create(
-                            PointAnnotationOptions(
-                              geometry: Point(coordinates: Position(29.8739, -1.9403)),
-                              iconSize: 1.5,
-                              iconImage: 'marker-15',
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Center(child: Text('Found near the main entrance gate of Amahoro Stadium.', style: AppTextStyles.caption, textAlign: TextAlign.center)),
                 ),
               ],
             ),
@@ -243,37 +228,15 @@ class ItemDetailScreen extends StatelessWidget {
           Container(
             padding: EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.md, 10 + MediaQuery.of(context).padding.bottom),
             decoration: const BoxDecoration(color: AppColors.white, border: Border(top: BorderSide(color: AppColors.border, width: 0.5))),
-            child: Row(
-              children: [
-                Container(
-                  width: 40, height: 40,
-                  decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.chat_bubble_outline, size: 18, color: AppColors.textSecondary),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: SizedBox(
-                    height: 42,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ClaimVerificationScreen())),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(21)),
-                        elevation: 0,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('This is mine — Claim it', style: AppTextStyles.buttonMedium),
-                          const SizedBox(width: 6),
-                          const Icon(Icons.verified, size: 15, color: AppColors.white),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            child: SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => ClaimVerificationScreen(itemId: _item!['id'], itemName: _item!['name'] ?? ''),
+                )),
+                child: const Text('This is mine — Claim it'),
+              ),
             ),
           ),
         ],
@@ -287,5 +250,16 @@ class ItemDetailScreen extends StatelessWidget {
       decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: AppRadius.chipRadius),
       child: Text(text, style: AppTextStyles.caption.copyWith(fontSize: 11)),
     );
+  }
+
+  String _timeAgo(String? dateStr) {
+    if (dateStr == null) return '';
+    final date = DateTime.tryParse(dateStr);
+    if (date == null) return '';
+    final diff = DateTime.now().difference(date);
+    if (diff.inMinutes < 60) return 'Reported ${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return 'Reported ${diff.inHours}h ago';
+    if (diff.inDays < 7) return 'Reported ${diff.inDays}d ago';
+    return 'Reported ${date.day}/${date.month}/${date.year}';
   }
 }
