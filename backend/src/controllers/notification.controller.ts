@@ -2,6 +2,7 @@ import { Response } from 'express';
 import prisma from '../config/db';
 import { AuthRequest } from '../middleware/auth';
 import { sendPushNotification } from '../utils/push';
+import { getIO } from '../socket';
 import { success, fail, error } from '../utils/jsend';
 
 export async function getNotifications(req: AuthRequest, res: Response) {
@@ -54,7 +55,14 @@ export async function createAndPushNotification(
   body: string,
   data?: Record<string, any>
 ) {
-  await prisma.notification.create({ data: { type, title, body, userId, data } });
+  const notification = await prisma.notification.create({ data: { type, title, body, userId, data } });
+
+  // Emit real-time socket event
+  try {
+    const io = getIO();
+    io.to(userId).emit('notification', notification);
+  } catch (_) {}
+
   await sendPushNotification(userId, {
     title, body,
     data: data ? Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)])) : undefined,

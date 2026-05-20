@@ -6,6 +6,8 @@ import '../../core/theme/app_radius.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/api_service.dart';
 import 'edit_profile_screen.dart';
+import 'my_items_screen.dart';
+import 'my_claims_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -103,8 +105,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _settingsTile(Icons.person_outline, 'Edit Profile', onTap: () {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen())).then((_) => _load());
           }),
-          _settingsTile(Icons.inventory_2_outlined, 'My Items', onTap: () {}),
-          _settingsTile(Icons.verified_outlined, 'My Claims', onTap: () {}),
+          _settingsTile(Icons.inventory_2_outlined, 'My Items', onTap: () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const MyItemsScreen()));
+          }),
+          _settingsTile(Icons.verified_outlined, 'My Claims', onTap: () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const MyClaimsScreen()));
+          }),
           _settingsTile(Icons.help_outline, 'Help & Support', onTap: () {}),
           const SizedBox(height: AppSpacing.md),
 

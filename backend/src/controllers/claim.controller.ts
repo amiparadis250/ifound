@@ -69,3 +69,19 @@ export async function getMyClaims(req: AuthRequest, res: Response) {
     error(res, 'Failed to fetch claims');
   }
 }
+
+export async function getReceivedClaims(req: AuthRequest, res: Response) {
+  try {
+    const claims = await prisma.claim.findMany({
+      where: { item: { userId: req.userId } },
+      include: {
+        item: { select: { id: true, name: true, photos: true, type: true } },
+        claimant: { select: { id: true, name: true, email: true, avatar: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    success(res, claims);
+  } catch {
+    error(res, 'Failed to fetch received claims');
+  }
+}

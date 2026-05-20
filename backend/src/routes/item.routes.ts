@@ -1,5 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { createItem, getItems, getItemById, getNearbyItems } from '../controllers/item.controller';
+import { createItem, getItems, getItemById, getNearbyItems, updateItem, deleteItem } from '../controllers/item.controller';
 import { authenticate } from '../middleware/auth';
 import { upload } from '../middleware/upload';
 
@@ -21,5 +21,7 @@ router.post('/', authenticate, (req: Request, res: Response, next: NextFunction)
 router.get('/', getItems);
 router.get('/nearby', getNearbyItems);
 router.get('/:id', getItemById);
+router.put('/:id', authenticate, updateItem);
+router.delete('/:id', authenticate, deleteItem);
 
 export default router;

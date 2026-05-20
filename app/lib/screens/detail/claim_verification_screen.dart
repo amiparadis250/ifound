@@ -4,6 +4,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/services/claim_service.dart';
+import '../../widgets/location_input.dart';
 
 class ClaimVerificationScreen extends StatefulWidget {
   final String itemId;
@@ -102,12 +103,12 @@ class _ClaimVerificationScreenState extends State<ClaimVerificationScreen> {
 
                   Text('Last location remembered', style: AppTextStyles.labelLarge),
                   const SizedBox(height: AppSpacing.sm),
-                  TextField(
+                  LocationInput(
                     controller: _locationController,
-                    decoration: const InputDecoration(
-                      hintText: 'Where did you last have it?',
-                      prefixIcon: Icon(Icons.location_on_outlined, size: 20),
-                    ),
+                    hintText: 'Where did you last have it?',
+                    onSelected: (result) {
+                      _locationController.text = result.name;
+                    },
                   ),
                   const SizedBox(height: AppSpacing.lg),
 

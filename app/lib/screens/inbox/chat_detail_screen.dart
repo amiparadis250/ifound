@@ -89,6 +89,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   void dispose() {
     _controller.dispose();
     _scrollController.dispose();
+    SocketService.instance.offNewMessage();
+    SocketService.instance.offUserTyping();
+    SocketService.instance.offUserStopTyping();
     super.dispose();
   }
 

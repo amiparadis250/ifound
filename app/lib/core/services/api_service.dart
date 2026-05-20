@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   // Change this to your deployed URL when ready
-  static const String baseUrl = 'http://10.102.44.189:3000/api';
+  static const String baseUrl = 'http://172.31.200.49:3000/api';
 
   static Future<String?> _getToken() async {
     final prefs = await SharedPreferences.getInstance();

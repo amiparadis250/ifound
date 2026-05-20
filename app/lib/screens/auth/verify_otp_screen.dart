@@ -6,6 +6,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/socket_service.dart';
+import '../../core/services/push_notification_service.dart';
 
 class VerifyOtpScreen extends StatefulWidget {
   const VerifyOtpScreen({super.key});
@@ -45,8 +46,9 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
       if (!mounted) return;
 
       if (response['status'] == 'success') {
-        // Connect socket after login
+        // Connect socket and register push notifications after login
         await SocketService.instance.connect();
+        PushNotificationService.init();
         Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(

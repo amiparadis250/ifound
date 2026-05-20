@@ -69,15 +69,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                 Center(
                   child: Column(
                     children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Icon(Icons.email_rounded, color: AppColors.white, size: 32),
-                      ),
+                      Image.asset('assets/ifound.png', width: 80, height: 80),
                       const SizedBox(height: AppSpacing.sm),
                       Text('iFound', style: AppTextStyles.labelLarge.copyWith(color: AppColors.primary)),
                     ],

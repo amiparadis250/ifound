@@ -120,3 +120,47 @@ function haversine(lat1: number, lon1: number, lat2: number, lon2: number): numb
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+
+export async function updateItem(req: AuthRequest, res: Response) {
+  try {
+    const id = req.params.id as string;
+    const item = await prisma.item.findUnique({ where: { id } });
+    if (!item) return fail(res, { id: 'Item not found' }, 404);
+    if (item.userId !== req.userId) return fail(res, { auth: 'Not authorized' }, 403);
+
+    const { name, description, category, locationName, latitude, longitude, reward, status } = req.body;
+    const updated = await prisma.item.update({
+      where: { id },
+      data: {
+        ...(name && { name }),
+        ...(description && { description }),
+        ...(category && { category }),
+        ...(locationName && { locationName }),
+        ...(latitude && { latitude: Number(latitude) }),
+        ...(longitude && { longitude: Number(longitude) }),
+        ...(reward !== undefined && { reward: reward ? Number(reward) : null }),
+        ...(status && { status }),
+      },
+    });
+    success(res, updated);
+  } catch {
+    error(res, 'Failed to update item');
+  }
+}
+
+export async function deleteItem(req: AuthRequest, res: Response) {
+  try {
+    const id = req.params.id as string;
+    const item = await prisma.item.findUnique({ where: { id } });
+    if (!item) return fail(res, { id: 'Item not found' }, 404);
+    if (item.userId !== req.userId) return fail(res, { auth: 'Not authorized' }, 403);
+
+    await prisma.match.deleteMany({ where: { OR: [{ sourceItemId: id }, { matchedItemId: id }] } });
+    await prisma.claim.deleteMany({ where: { itemId: id } });
+    await prisma.item.delete({ where: { id } });
+    success(res, { deleted: true });
+  } catch (err) {
+    console.error('[DELETE ITEM] Error:', err);
+    error(res, 'Failed to delete item');
+  }
+}

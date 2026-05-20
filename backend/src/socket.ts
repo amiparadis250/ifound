@@ -5,9 +5,15 @@ import prisma from './config/db';
 import { sendPushNotification } from './utils/push';
 
 const onlineUsers = new Map<string, string>();
+let ioInstance: Server;
+
+export function getIO() {
+  return ioInstance;
+}
 
 export function setupSocket(httpServer: HttpServer) {
   const io = new Server(httpServer, { cors: { origin: '*' } });
+  ioInstance = io;
 
   io.use((socket, next) => {
     const token = socket.handshake.auth.token;

@@ -16,7 +16,7 @@ class SocketService {
     if (token == null) return;
 
     _socket = io.io(
-      'http://10.102.44.189:3000', // Change to deployed URL
+      'http://172.31.200.49:3000', // Change to deployed URL
       io.OptionBuilder()
           .setTransports(['websocket'])
           .setAuth({'token': token})
@@ -58,6 +58,22 @@ class SocketService {
 
   void onUserStopTyping(Function(dynamic) callback) {
     _socket?.on('user_stop_typing', callback);
+  }
+
+  void offNewMessage() {
+    _socket?.off('new_message');
+  }
+
+  void offUserTyping() {
+    _socket?.off('user_typing');
+  }
+
+  void offUserStopTyping() {
+    _socket?.off('user_stop_typing');
+  }
+
+  void onNotification(Function(dynamic) callback) {
+    _socket?.on('notification', callback);
   }
 
   void dispose() {

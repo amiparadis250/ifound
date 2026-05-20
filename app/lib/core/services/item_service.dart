@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
 
 class ItemService {
-  static Future<Map<String, dynamic>> getItems({String? type, String? category, String? search, int page = 1}) async {
-    final query = <String, String>{'page': '$page', 'limit': '20'};
+  static Future<Map<String, dynamic>> getItems({String? type, String? category, String? search, int page = 1, int limit = 20}) async {
+    final query = <String, String>{'page': '$page', 'limit': '$limit'};
     if (type != null) query['type'] = type;
     if (category != null) query['category'] = category;
     if (search != null) query['search'] = search;
@@ -53,5 +56,22 @@ class ItemService {
     final query = <String, String>{};
     if (type != null) query['type'] = type;
     return ApiService.get('/users/items', auth: true, query: query);
+  }
+
+  static Future<Map<String, dynamic>> updateItem(String id, Map<String, dynamic> data) async {
+    return ApiService.put('/items/$id', body: data, auth: true);
+  }
+
+  static Future<Map<String, dynamic>> deleteItem(String id) async {
+    final uri = Uri.parse('${ApiService.baseUrl}/items/$id');
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+    print('[DELETE] Deleting item: $id');
+    final response = await http.delete(uri, headers: {
+      'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    });
+    print('[DELETE] Response ${response.statusCode}: ${response.body}');
+    return jsonDecode(response.body);
   }
 }

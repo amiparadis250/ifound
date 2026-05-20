@@ -66,6 +66,8 @@ class _ReportLostStep1State extends State<ReportLostStep1> {
         imageQuality: 70,
         maxWidth: 1024,
         maxHeight: 1024,
+        preferredCameraDevice: CameraDevice.rear,
+        requestFullMetadata: false,
       );
       if (image != null && mounted) {
         final file = File(image.path);

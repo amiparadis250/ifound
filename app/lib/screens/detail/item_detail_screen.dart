@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/app_spacing.dart';
@@ -35,6 +37,26 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     setState(() => _loading = false);
   }
 
+  void _shareItem() {
+    if (_item == null) return;
+    final type = _item!['type'] == 'LOST' ? '🔴 LOST' : '🟢 FOUND';
+    final name = _item!['name'] ?? '';
+    final location = _item!['locationName'] ?? '';
+    final description = _item!['description'] ?? '';
+    final reward = _item!['reward'] != null ? '\n💰 Reward: ${_item!['reward']} RWF' : '';
+
+    final text = '''$type: $name
+
+📍 Location: $location
+📝 $description$reward
+
+Seen this item? Help reunite it with its owner on iFound!
+
+#iFound #Kigali #LostAndFound''';
+
+    SharePlus.instance.share(ShareParams(text: text));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -63,7 +85,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         title: Text('iFound', style: AppTextStyles.h3.copyWith(color: AppColors.primary)),
         centerTitle: true,
         actions: [
-          IconButton(icon: const Icon(Icons.share, color: AppColors.textPrimary), onPressed: () {}),
+          IconButton(icon: const Icon(Icons.share, color: AppColors.textPrimary), onPressed: _shareItem),
         ],
       ),
       body: Column(
@@ -182,6 +204,46 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(_item!['description'] ?? '', style: AppTextStyles.bodyMedium.copyWith(height: 1.6)),
+                      const SizedBox(height: AppSpacing.lg),
+
+                      // Location Map
+                      Row(
+                        children: [
+                          Container(width: 3, height: 18, decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2))),
+                          const SizedBox(width: 8),
+                          Text('Location', style: AppTextStyles.h3),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      ClipRRect(
+                        borderRadius: AppRadius.cardRadius,
+                        child: SizedBox(
+                          height: 180,
+                          child: MapWidget(
+                            styleUri: MapboxStyles.STANDARD,
+                            viewport: CameraViewportState(
+                              center: Point(coordinates: Position(
+                                (_item!['longitude'] as num).toDouble(),
+                                (_item!['latitude'] as num).toDouble(),
+                              )),
+                              zoom: 14.0,
+                            ),
+                            onMapCreated: (map) async {
+                              final mgr = await map.annotations.createCircleAnnotationManager();
+                              await mgr.create(CircleAnnotationOptions(
+                                geometry: Point(coordinates: Position(
+                                  (_item!['longitude'] as num).toDouble(),
+                                  (_item!['latitude'] as num).toDouble(),
+                                )),
+                                circleRadius: 12,
+                                circleColor: isLost ? 0xFFE53935 : 0xFF26A69A,
+                                circleStrokeWidth: 3,
+                                circleStrokeColor: 0xFFFFFFFF,
+                              ));
+                            },
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: AppSpacing.lg),
 
                       // Reporter

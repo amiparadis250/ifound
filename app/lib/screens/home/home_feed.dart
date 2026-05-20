@@ -5,6 +5,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/services/item_service.dart';
 import '../../core/services/api_service.dart';
+import '../../core/services/notification_service.dart';
 
 class HomeFeed extends StatefulWidget {
   final Function(int)? onSwitchTab;
@@ -22,11 +23,23 @@ class _HomeFeedState extends State<HomeFeed> {
   List<dynamic> _matchedItems = [];
   List<dynamic> _allItems = [];
   bool _loading = true;
+  int _unreadNotifications = 0;
 
   @override
   void initState() {
     super.initState();
     _loadItems();
+    _loadUnreadCount();
+  }
+
+  Future<void> _loadUnreadCount() async {
+    try {
+      final res = await NotificationService.getNotifications();
+      if (res['status'] == 'success') {
+        final list = res['data'] as List? ?? [];
+        setState(() => _unreadNotifications = list.where((n) => n['read'] != true).length);
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadItems() async {
@@ -65,11 +78,7 @@ class _HomeFeedState extends State<HomeFeed> {
               padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 0),
               child: Row(
                 children: [
-                  Container(
-                    width: 32, height: 32,
-                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(8)),
-                    child: const Icon(Icons.phone_in_talk_rounded, color: AppColors.white, size: 16),
-                  ),
+                  Image.asset('assets/ifound.png', width: 32, height: 32),
                   const SizedBox(width: 6),
                   Text('iFound', style: AppTextStyles.h2),
                   const Spacer(),
@@ -87,8 +96,21 @@ class _HomeFeedState extends State<HomeFeed> {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   GestureDetector(
-                    onTap: () => Navigator.pushNamed(context, '/notifications'),
-                    child: const Icon(Icons.notifications_none_rounded, color: AppColors.textPrimary),
+                    onTap: () => Navigator.pushNamed(context, '/notifications').then((_) => _loadUnreadCount()),
+                    child: Stack(
+                      children: [
+                        const Icon(Icons.notifications_none_rounded, color: AppColors.textPrimary),
+                        if (_unreadNotifications > 0)
+                          Positioned(
+                            right: 0, top: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                              child: Text('$_unreadNotifications', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -96,24 +118,27 @@ class _HomeFeedState extends State<HomeFeed> {
             const SizedBox(height: AppSpacing.md),
 
             // Search bar
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: Container(
-                height: 48,
-                decoration: BoxDecoration(color: AppColors.white, borderRadius: AppRadius.inputRadius, border: Border.all(color: AppColors.border)),
-                child: Row(
-                  children: [
-                    const SizedBox(width: 12),
-                    const Icon(Icons.search, color: AppColors.textSecondary, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text('Search lost & found items in Kigali...', style: AppTextStyles.bodySmall)),
-                    Container(
-                      margin: const EdgeInsets.all(6),
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(6)),
-                      child: const Icon(Icons.tune, size: 18, color: AppColors.textSecondary),
-                    ),
-                  ],
+            GestureDetector(
+              onTap: () => widget.onSwitchTab?.call(1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Container(
+                  height: 48,
+                  decoration: BoxDecoration(color: AppColors.white, borderRadius: AppRadius.inputRadius, border: Border.all(color: AppColors.border)),
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 12),
+                      const Icon(Icons.search, color: AppColors.textSecondary, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('Search lost & found items in Kigali...', style: AppTextStyles.bodySmall)),
+                      Container(
+                        margin: const EdgeInsets.all(6),
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(6)),
+                        child: const Icon(Icons.tune, size: 18, color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

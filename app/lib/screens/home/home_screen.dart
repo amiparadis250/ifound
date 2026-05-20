@@ -11,14 +11,21 @@ import '../map/map_view_screen.dart';
 import '../search/search_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final int initialTab;
+  const HomeScreen({super.key, this.initialTab = 0});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _navIndex = 0;
+  late int _navIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _navIndex = widget.initialTab;
+  }
 
   Widget _buildScreen() {
     switch (_navIndex) {
